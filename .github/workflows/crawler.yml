@@ -2,19 +2,14 @@ name: Get Hot News
 
 on:
   schedule:
-    # 📝 修改运行时间：只改第一个数字（0-59），表示每小时第几分钟运行
-    # 📝 Change time: Only modify the first number (0-59) = minute of each hour
-    #
-    # 示例 / Examples:
-    #   "15 * * * *"     → 每小时第15分钟 / minute 15 every hour
-    #   "30 0-14 * * *"  → 北京时间 8:00-22:00 每小时第30分钟 / Beijing 8am-10pm
-    #
-    - cron: "33 * * * *"
+    # 北京时间每天 22:33 采集并推送，其他小时只采集。
+    - cron: "33 14 * * *"
+    - cron: "33 0-13,15-23 * * *"
 
   workflow_dispatch:
 
 concurrency:
-  group: crawler-${{ github.ref_name }}
+  group: crawler-${{ github.ref_name }}-${{ github.event.schedule || 'manual' }}
   cancel-in-progress: true
 
 permissions:
@@ -74,6 +69,7 @@ jobs:
       - name: Run crawler
         if: success()
         env:
+          SCHEDULE_PRESET: ${{ github.event.schedule == '33 14 * * *' && github.run_attempt == '1' && 'custom' || 'collect_only' }}
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
