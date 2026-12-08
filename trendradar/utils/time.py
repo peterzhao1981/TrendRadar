@@ -5,6 +5,8 @@
 本模块提供统一的时间处理函数，所有时区相关操作都应使用 DEFAULT_TIMEZONE 常量。
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Optional
 
@@ -12,6 +14,19 @@ import pytz
 
 # 默认时区常量 - 仅作为 fallback，正常运行时使用 config.yaml 中的 app.timezone
 DEFAULT_TIMEZONE = "Asia/Shanghai"
+
+
+_report_time = ContextVar("report_time", default=None)
+
+
+@contextmanager
+def report_as_of(instant: datetime):
+    """Render an archived digest using its original schedule and calendar day."""
+    token = _report_time.set(instant)
+    try:
+        yield
+    finally:
+        _report_time.reset(token)
 
 
 def get_configured_time(timezone: str = DEFAULT_TIMEZONE) -> datetime:
@@ -29,6 +44,9 @@ def get_configured_time(timezone: str = DEFAULT_TIMEZONE) -> datetime:
     except pytz.UnknownTimeZoneError:
         print(f"[警告] 未知时区 '{timezone}'，使用默认时区 {DEFAULT_TIMEZONE}")
         tz = pytz.timezone(DEFAULT_TIMEZONE)
+    report_time = _report_time.get()
+    if report_time is not None:
+        return report_time.astimezone(tz)
     return datetime.now(tz)
 
 

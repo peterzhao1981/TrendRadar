@@ -1692,6 +1692,7 @@ class NewsAnalyzer:
         search_items: Optional[List[Dict]] = None,
         search_new_items: Optional[List[Dict]] = None,
         schedule: Optional[ResolvedSchedule] = None,
+        report_label: Optional[str] = None,
     ) -> Optional[str]:
         """执行模式特定逻辑，支持热榜+RSS+联网搜索合并推送
 
@@ -1920,7 +1921,7 @@ class NewsAnalyzer:
             # standalone_data/rss/search 已在分析流水线中翻译，直接复用
             self._send_notification_if_needed(
                 stats,
-                mode_strategy["report_type"],
+                report_label or mode_strategy["report_type"],
                 self.report_mode,
                 failed_ids=failed_ids,
                 new_titles=new_titles,
@@ -1946,7 +1947,7 @@ class NewsAnalyzer:
 
         return html_file
 
-    def run(self) -> None:
+    def run(self, *, raise_errors: bool = False) -> None:
         """执行分析流程"""
         try:
             if not self._initialize_and_check_config():
@@ -1994,7 +1995,7 @@ class NewsAnalyzer:
 
         except Exception as e:
             print(f"分析流程执行出错: {e}")
-            if self.ctx.config.get("DEBUG", False):
+            if raise_errors or self.ctx.config.get("DEBUG", False):
                 raise
         finally:
             # 清理资源（包括过期数据清理和数据库连接关闭）

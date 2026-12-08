@@ -2,23 +2,24 @@ name: Get Hot News
 
 on:
   schedule:
-    # 北京时间每天 22:33 采集并推送，其他小时只采集。
-    - cron: "33 14 * * *"
-    - cron: "33 0-13,15-23 * * *"
+    # 每小时采集，到北京时间 22:33 后检查当日及以前待发的晚报。
+    - cron: "33 * * * *"
 
   workflow_dispatch:
 
 concurrency:
-  group: crawler-${{ github.ref_name }}-${{ github.event.schedule || 'manual' }}
-  cancel-in-progress: true
+  group: crawler-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   crawl:
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -66,10 +67,15 @@ jobs:
             exit 1
           fi
 
+      - name: Restore previous collection and delivery records
+        id: restore
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/restore-digest-state.sh
+
       - name: Run crawler
         if: success()
         env:
-          SCHEDULE_PRESET: ${{ github.event.schedule == '33 14 * * *' && github.run_attempt == '1' && 'custom' || 'collect_only' }}
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -101,7 +107,21 @@ jobs:
           S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
           S3_REGION: ${{ secrets.S3_REGION }}
           GITHUB_ACTIONS: true
-        run: uv run python -m trendradar
+        run: uv run python -m trendradar.commands.evening_digest
+
+      - name: Save dated databases and delivery records
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: trendradar-digest-state
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            digest-state/news/*.db
+            digest-state/rss/*.db
+            digest-state/search/*.db
+            digest-state/sent/*
 
       # --------------------------------------------------------------------------------
       # ☁️ CLOUDFLARE PAGES DEPLOY / 部署到 Cloudflare Pages（可选）
