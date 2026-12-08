@@ -400,6 +400,7 @@ def split_content_into_batches(
         and not rss_items  # 有 RSS 内容时也不返回
         and not search_items  # 有联网搜索内容时也不返回
         and not (show_new_section and search_new_items)  # 有联网搜索新增内容时也不返回
+        and not (format_type == "telegram" and report_data.get("digest_updates"))
         and not standalone_data  # 有独立展示区数据时也不返回
     ):
         if mode == "incremental":
@@ -1064,6 +1065,21 @@ def split_content_into_batches(
             else:
                 current_batch = test_content
                 current_batch_has_content = True
+
+    updates = report_data.get("digest_updates")
+    if format_type == "telegram" and updates:
+        section = f"\n<b>截至 {html_escape(updates['as_of'])} 的新进展</b>\n"
+        for item in updates["items"]:
+            previous = item["previous"]
+            movement = "新上榜" if previous is None else f"由第 {previous} 名上升"
+            source = html_escape(clean_title(item["source"])[:50])
+            title = html_escape(clean_title(item["title"])[:180])
+            section += f"• {source}（{movement}，最高第 {item['rank']} 名） {title}\n"
+        if current_batch_has_content and len((current_batch + section + base_footer).encode()) > max_bytes:
+            _safe_append_batch(batches, current_batch, base_footer, max_bytes, base_header)
+            current_batch = base_header
+        current_batch += section
+        current_batch_has_content = True
 
     # 完成最后批次
     if current_batch_has_content:

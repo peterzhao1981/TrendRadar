@@ -841,6 +841,7 @@ class NewsAnalyzer:
         ai_result: Optional[AIAnalysisResult] = None,
         current_results: Optional[Dict] = None,
         schedule: ResolvedSchedule = None,
+        digest_updates: Optional[Dict] = None,
     ) -> bool:
         """统一的通知发送逻辑，包含所有判断条件，支持热榜+RSS+联网搜索合并推送+AI分析+独立展示区"""
         has_notification = self._has_notification_configured()
@@ -850,7 +851,7 @@ class NewsAnalyzer:
         has_news_content = self._has_valid_content(stats, new_titles)
         has_rss_content = bool(rss_items and len(rss_items) > 0)
         has_search_content = bool(search_items and len(search_items) > 0)
-        has_any_content = has_news_content or has_rss_content or has_search_content
+        has_any_content = has_news_content or has_rss_content or has_search_content or bool(digest_updates)
 
         # 计算各数据源匹配条数
         news_count = sum(len(stat.get("titles", [])) for stat in stats) if stats else 0
@@ -900,6 +901,9 @@ class NewsAnalyzer:
 
             # 准备报告数据
             report_data = self.ctx.prepare_report(stats, failed_ids, new_titles, id_to_name, mode, frequency_file=self.frequency_file)
+
+            if digest_updates:
+                report_data["digest_updates"] = digest_updates
 
             # 注入元数据（用于推送头部展示）
             report_data["hotlist_total"] = self._hotlist_total_count
@@ -1693,6 +1697,7 @@ class NewsAnalyzer:
         search_new_items: Optional[List[Dict]] = None,
         schedule: Optional[ResolvedSchedule] = None,
         report_label: Optional[str] = None,
+        digest_updates: Optional[Dict] = None,
     ) -> Optional[str]:
         """执行模式特定逻辑，支持热榜+RSS+联网搜索合并推送
 
@@ -1935,6 +1940,7 @@ class NewsAnalyzer:
                 ai_result=ai_result,
                 current_results=results,
                 schedule=schedule,
+                digest_updates=digest_updates,
             )
 
         # 打开浏览器（仅在非容器环境）
