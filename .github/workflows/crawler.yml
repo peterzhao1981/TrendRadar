@@ -2,8 +2,9 @@ name: Get Hot News
 
 on:
   schedule:
-    # 每小时采集，到北京时间 22:33 后检查当日及以前待发的晚报。
-    - cron: "33 * * * *"
+    # 主触发由外部 cron-job.org 每小时 workflow_dispatch；这里仅作兜底。
+    # UTC 3/9/15/21 点 = 北京时间 11:33/17:33/23:33/05:33，23:33 那次可补发当日晚报。
+    - cron: "33 3,9,15,21 * * *"
 
   workflow_dispatch:
 
