@@ -166,8 +166,6 @@
 /智元|灵犀|稚晖君|彭志辉|AgiBot/ => Agibot Robotics
 /众擎|EngineAI|赵同阳/ => EngineAI Robotics
 
-/黑神话|冯骥/ => Black Myth: Wukong
-
 /影之刃零|梁其伟/ => Blade of Fate
 
 /三体|流浪地球|刘慈欣|郭帆/ => Three-Body / Wandering Earth
